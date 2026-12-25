@@ -1,0 +1,8 @@
+name: "repo_tool_setup"
+title: "把 GitHub 仓库装成技能或实际搭起来用"
+description: "审清用户给的仓库脚本、凭据类型和网络批准，装成技能时端到端验收成品，实际搭时跑通并验收，适用于搞一下、装成技能、实际搭起来用、需要 API key 或逐个连接批准的长任务。"
+category: "Work and knowledge"
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active

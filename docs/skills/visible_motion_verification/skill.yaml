@@ -1,0 +1,8 @@
+name: "visible_motion_verification"
+title: "动效作品可见性验收"
+description: "验收交互式 HTML 动效、showcase、Hero 和动态查看器时，确保打开几秒内肉眼可见地在动、互动立刻有可见反应，适用于动效太弱、像静态图库、多版本迭代对比和交付前截帧验证等需求。"
+category: "Creation"
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active

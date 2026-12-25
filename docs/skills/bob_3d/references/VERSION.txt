@@ -1,0 +1,4 @@
+bob 1.0
+source: https://github.com/Bndrwe/bob
+license: MIT
+installed: 2026-12-20

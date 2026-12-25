@@ -1,0 +1,5 @@
+name: "bob_3d"
+title: "Bob 3D 建模与渲染"
+description: "用 Bob 把文字描述做成 3D 模型、产品渲染图、动画和可打印文件，适用于 3D 建模、CAD 零件、GLB、STL、OBJ、产品图和场景渲染等需求。"
+category: "Work and knowledge"
+include_in_prompt: true
