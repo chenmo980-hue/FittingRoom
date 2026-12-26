@@ -1,0 +1,8 @@
+name: "fitting_room_tryon"
+title: "FittingRoom 虚拟试衣间"
+description: "做抖音小程序虚拟试衣间：男女各3种身材模特、身高体重平滑过渡、上传衣物识别上身、360度旋转与Pose切换，适用于 FittingRoom 项目、Three.js 模特舞台、衣物贴合和试衣验收等需求。"
+category: "Creation"
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active

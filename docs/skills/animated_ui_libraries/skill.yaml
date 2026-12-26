@@ -1,0 +1,5 @@
+name: "animated_ui_libraries"
+title: "动效 UI 组件库选型"
+description: "用 React Bits、Aceternity UI、Motion Primitives、Cult UI、Animate UI 和 Libraries.dev 为落地页、产品站和 Web 应用挑选动效组件与版式，避免模板感，适用于做界面、官网、落地页、组件选型和高级感动效等需求。"
+category: "Work and knowledge"
+include_in_prompt: true

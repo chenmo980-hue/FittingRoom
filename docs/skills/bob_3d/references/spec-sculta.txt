@@ -1,0 +1,18 @@
+@sculta
+loft([(z,[(x,y),...]),...],segs=24,t=0,align=true): sections sorted by z, point counts may differ; t>0 is an open wall
+loft([[(x,y,z),...],...],closed=false): skins 3D sections of one point count in order (a one-point section is a tip)
+sheet(rows=[[(x,y,z),...],...],t=0.02,wrap_u=false): a grid of points thickened t (cloth, leaf); wrap_u (or closed) joins each row's ends
+sweep(profile2d,path3d,scale_end=1|scale=[...],twist=deg,closed=false): profile x along d x Z, y along d x x; scale, twist act at path points: give a dense path
+gear(teeth,module=1,h=1,pressure_angle=20,bore=0): involute spur gear on z=0, tooth 0 on +x; two mesh at module*(z1+z2)/2
+thread(r_minor,r_major=1.15*r_minor,pitch=0.3*r_minor,turns=4,segs=28): screw thread from z=0 to pitch*turns
+text3d("TEXT",size=0.5,depth=0.1): block letters A-Z 0-9 - . _ : on z=0
+load("file.obj|.stl",yup=): import an OBJ or STL mesh (alias import; yup turns Y-up into Z-up)
+resample(pts,segs=24,cubic=true,smooth=0): an open path as segs+1 points, evenly spaced by point index; smooth (0 to 1) relaxes corners first
+bezier(pts,segs=24) spline(pts,n=8,closed=false): smooth 2D/3D curves for paths and profiles
+inst(part,at=[...],rot=,scale=,name=): copies as parts name_0 name_1 ... (name: the part's)
+group("a/b",["part",...],pivot=(x,y,z)): GLB parent nodes a > b over the parts (a name takes its inst copies); pivot= is the node origin (hinge, joint)
+join(part,[parts],...): one part of meshes as they are, no boolean: fast for many overlapping pieces (branches)
+tube(...,segs=12) arc_tube(...,segs=24): ring segments
+deform(bend|twist|taper,axis=z,angle=45) (taper: factor=0.5) deform(curve,path=[(x,y,z),...],axis=z) deform(lattice,corners=[8 absolute pts in (x,y,z) bit order]); subdivs= refines (not lattice)
+solidify(t,offset=-1,open_top=false) subsurf(levels,crease=0); bevel(vertical) rounds a prism's inner corners too
+Sculta names work too: cube cylinder uvsphere tube_cyl lathe prism ngon helix text translate rotate chamfer hollow subdivide union subtract difference material instance remove unit rad lamp sky settings, radius= segments= width=...

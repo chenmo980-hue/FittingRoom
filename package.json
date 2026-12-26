@@ -9,7 +9,8 @@
     "start": "node server.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "tsx --test src/utils/fittingMath.test.ts src/utils/garmentAnalysis.test.ts src/utils/fittingInput.test.ts src/utils/localGarmentClassifier.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -20,17 +21,19 @@
     "react-dom": "^19.0.1",
     "vite": "^8.3.0",
     "express": "^4.21.2",
-    "dotenv": "^17.2.3"
+    "dotenv": "^17.2.3",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "@types/express": "^4.17.21",
+    "@types/three": "^0.188.0"
   }
 }

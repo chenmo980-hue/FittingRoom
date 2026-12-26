@@ -1,0 +1,8 @@
+name: "blender_threejs_3d"
+title: "Blender 写实渲染与 Three.js 查看"
+description: "用 Blender 无头脚本迭代写实 3D 场景和产品图并导出 GLB，再用 Three.js 做可旋转查看，适用于 Bob 效果太方块、要求接近真实效果、反复推版本和统一对外素材等需求。"
+category: "Creation"
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active

@@ -99,6 +99,10 @@ export interface GarmentItem {
   transparentBgApplied?: boolean;
   adjustment: GarmentAdjustment;
   isAiRecognized?: boolean;
+  /** Garment bounding box in the uploaded image, percent coordinates. */
+  anchor?: { x: number; y: number; width: number; height: number };
+  /** True when recognition degraded to manual mode (e.g. no API key). */
+  degraded?: boolean;
 }
 
 export interface BodyTransform {

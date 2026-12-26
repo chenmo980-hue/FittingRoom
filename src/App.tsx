@@ -19,6 +19,7 @@ import {
   readFileAsDataUrl,
   removePlainBackground,
 } from "./utils/imageProcessor";
+import { classifyGarmentLocally } from "./utils/localGarmentClassifier";
 import { StudioStage } from "./components/StudioStage";
 import { ControlPanel, type PanelTab } from "./components/ControlPanel";
 import { ModelsGalleryView } from "./components/ModelsGalleryView";
@@ -226,12 +227,14 @@ export default function App() {
         const { dataUrl, base64, mimeType } = await readFileAsDataUrl(file);
         // Perform clean plain-background cutout locally while calling Gemini for recognition
         const cutoutPromise = removePlainBackground(dataUrl);
+        const localHint = await classifyGarmentLocally(dataUrl);
         const analyzePromise = fetch("/api/garment/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             imageBase64: base64,
             mimeType,
+            localHint,
             modelProfile: {
               gender,
               bodyType,
@@ -278,8 +281,15 @@ export default function App() {
           rawImageDataUrl: dataUrl,
           transparentBgApplied: cutout.applied,
           adjustment: { ...DEFAULT_ADJUSTMENT },
-          isAiRecognized: true,
+          isAiRecognized: !analysis.degraded,
+          anchor: analysis.anchor,
+          degraded: Boolean(analysis.degraded),
         };
+        if (analysis.degraded) {
+          setUploadError(
+            "识别服务暂不可用，已按手动模式上身，可自行调整类别、尺码与位置。"
+          );
+        }
 
         setCustomWardrobe((prev) => [newItem, ...prev].slice(0, 12));
         handleToggleGarment(newItem);
