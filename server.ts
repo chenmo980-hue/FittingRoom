@@ -3,6 +3,11 @@ import express from "express";
 import fs from "fs";
 import path from "path";
 import { GoogleGenAI } from "@google/genai";
+import {
+  clampModelProfile,
+  degradedGarmentAnalysis,
+  parseGarmentAnalysisText,
+} from "./src/utils/garmentAnalysis";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -30,8 +35,8 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.post("/api/garment/analyze", async (req, res) => {
+  const body = req.body ?? {};
   try {
-    const body = req.body ?? {};
     const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
     const mimeType = typeof body.mimeType === "string" ? body.mimeType : "";
     const modelProfile = body.modelProfile ?? {};
@@ -53,14 +58,12 @@ app.post("/api/garment/analyze", async (req, res) => {
 
     const ai = getAiClient();
     if (!ai) {
-      res.status(503).json({
-        error: "暂未检测到可用的 AI 识别密钥，请在 Settings > Secrets 中配置 GEMINI_API_KEY 后重试。",
-      });
+      // No key: degrade to manual mode instead of blocking the upload.
+      res.json({ analysis: degradedGarmentAnalysis("missing_api_key", body.localHint) });
       return;
     }
 
-    const heightCm = Number(modelProfile.heightCm) || 170;
-    const weightKg = Number(modelProfile.weightKg) || 60;
+    const { heightCm, weightKg } = clampModelProfile(modelProfile);
     const genderLabel = modelProfile.gender === "male" ? "男性" : "女性";
     const bodyTypeLabel =
       modelProfile.bodyType === "slim"
@@ -81,7 +84,7 @@ app.post("/api/garment/analyze", async (req, res) => {
         },
         {
           type: "text",
-          text: `请识别这张图片中的主衣物信息，并为以下模特提供尺码与穿搭建议：${genderLabel}模特，${bodyTypeLabel}身形，身高 ${heightCm}cm，体重 ${weightKg}kg。同时估计主衣物在原图中的居中边界百分比（anchor）。若图片明显不是衣物，请将 isGarment 设为 false。`,
+          text: `请识别这张图片中的主衣物信息，并为以下模特提供尺码与穿搭建议：${genderLabel}模特，${bodyTypeLabel}身形，身高 ${heightCm}cm，体重 ${weightKg}kg。同时估计主衣物在原图中的边界框 anchor：x/y 为左上角、width/height 为宽高，均为占原图宽/高的百分比（0-100）。若图片明显不是衣物，请将 isGarment 设为 false 并在 rejectReason 说明原因，其余字段可留空，不要编造。`,
         },
       ],
       response_format: {
@@ -121,20 +124,23 @@ app.post("/api/garment/analyze", async (req, res) => {
               description: "针对该模特身材的推荐尺码",
             },
             stylingTip: { type: "string", description: "一句话穿搭建议（24字以内）" },
+            anchor: {
+              type: "object",
+              description: "主衣物在原图中的边界框，均为百分比（0-100）",
+              properties: {
+                x: { type: "number", description: "左上角 x，占图宽百分比" },
+                y: { type: "number", description: "左上角 y，占图高百分比" },
+                width: { type: "number", description: "框宽，占图宽百分比" },
+                height: { type: "number", description: "框高，占图高百分比" },
+              },
+              required: ["x", "y", "width", "height"],
+            },
+            rejectReason: {
+              type: "string",
+              description: "isGarment 为 false 时的拒绝原因，如图片主体是宠物",
+            },
           },
-          required: [
-            "isGarment",
-            "name",
-            "category",
-            "color",
-            "hexColor",
-            "style",
-            "fabric",
-            "fitType",
-            "season",
-            "recommendedSize",
-            "stylingTip",
-          ],
+          required: ["isGarment", "anchor"],
         },
       },
       store: false,
@@ -146,22 +152,33 @@ app.post("/api/garment/analyze", async (req, res) => {
       return;
     }
 
-    const parsed = JSON.parse(rawText);
-    res.json({ analysis: parsed });
+    const analysis = parseGarmentAnalysisText(rawText);
+    if (!analysis) {
+      res.status(502).json({
+        code: "bad_model_output",
+        error: "识别服务返回了无法解析的结果，请换一张清晰衣物图重试。",
+      });
+      return;
+    }
+    if (!analysis.isGarment) {
+      res.status(422).json({
+        code: "not_a_garment",
+        error: analysis.rejectReason,
+        analysis,
+      });
+      return;
+    }
+    res.json({ analysis });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error("[garment/analyze] error:", message);
 
     if (message.includes("PERMISSION_DENIED") || message.includes("API_KEY_INVALID")) {
-      res.status(401).json({
-        error: "API 密钥无效或权限不足，请前往 Settings > Secrets 检查配置。",
-      });
+      res.json({ analysis: degradedGarmentAnalysis("invalid_api_key", body.localHint) });
       return;
     }
     if (message.includes("RESOURCE_EXHAUSTED") || message.includes("429")) {
-      res.status(429).json({
-        error: "当前识别请求额度已达上限，请稍后再试或升级计费密钥。",
-      });
+      res.json({ analysis: degradedGarmentAnalysis("quota_exceeded", body.localHint) });
       return;
     }
 

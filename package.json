@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/fittingMath.test.ts"
+    "test": "tsx --test src/utils/fittingMath.test.ts src/utils/garmentAnalysis.test.ts src/utils/fittingInput.test.ts src/utils/localGarmentClassifier.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
