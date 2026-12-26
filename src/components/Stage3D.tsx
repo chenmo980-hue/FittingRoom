@@ -307,10 +307,10 @@ export const Stage3D: React.FC<Stage3DProps> = ({
 
 
         // ---- Pose switching ----
-        // Preferred: animation clips from a Pose GLB (idle / stand /
-        // side_look ...), crossfaded. Current GLBs ship no clips, so
-        // fall back to procedural bone posing on the existing rig;
-        // dropping in a Pose GLB upgrades this with no code change.
+        // Preferred: animation clips from the Pose GLB (idle /
+        // natural_stand / side_glance / hands_in_pockets / stepping /
+        // hands_on_hips), crossfaded. Poses without a clip (cross_arm)
+        // fall back to procedural bone posing on the existing rig.
         const bones = new Map<string, InstanceType<typeof THREE.Object3D>>();
         const restQuat = new Map<string, InstanceType<typeof THREE.Quaternion>>();
         model.traverse((obj) => {
@@ -325,9 +325,9 @@ export const Stage3D: React.FC<Stage3DProps> = ({
         const CLIP_BY_POSE: Record<string, string[]> = {
           stand: ["natural_stand", "idle", "stand", "natural"],
           side_look: ["side_glance", "side_look", "lookback", "glance"],
-          pocket: ["pocket"],
-          stride: ["stride", "walk"],
-          hand_hip: ["hand_hip", "hip"],
+          pocket: ["hands_in_pockets", "pocket"],
+          stride: ["stepping", "stride", "walk"],
+          hand_hip: ["hands_on_hips", "hand_hip", "hip"],
           cross_arm: ["cross_arm", "arms_crossed"],
         };
         let currentAction: InstanceType<typeof THREE.AnimationAction> | null = null;

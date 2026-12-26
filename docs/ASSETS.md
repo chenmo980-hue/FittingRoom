@@ -56,3 +56,8 @@
 | 精修 v3 GLB 男模 | `assets/model_male_face_v3.glb`（2,823,512 字节，sha256 07841bf2077a438b8b19a1e3ce562a241c03549d77e06119dc51470f4115caf3） | v2 + 眼高光/发丝纹理/贴图压缩自制 | CC0 + 自有产物 | ✅ | ✅ |
 | Pose 补齐 v3 GLB 女模 | `assets/model_female_face_v3.glb`（2,978,472 字节，sha256 374d5139c00358c6e010ce9e05f58822f17ea19df7f8adc234aee19ea7d47f6c） | 新增 hands_in_pockets/stepping/hands_on_hips 程序化关键帧自制 | 自有产物 | ✅ | ✅ |
 | Pose 补齐 v3 GLB 男模 | `assets/model_male_face_v3.glb`（2,952,760 字节，sha256 9877a612aec7670b512ee04b2327679161ce0d0d1a668144fffdfe122c502b33） | 新增 hands_in_pockets/stepping/hands_on_hips 程序化关键帧自制 | 自有产物 | ✅ | ✅ |
+
+## 舞台侧登记（引擎岗）
+
+- 舞台在用文件：public/models/female.glb、public/models/male.glb，即上表 Pose 补齐 v3（女 sha256 374d5139…、男 9877a612…），Stage3D 按 /models/{female|male}.glb 加载。
+- 结构核验：6 条 Pose 片段（idle/natural_stand/side_glance/hands_in_pockets/stepping/hands_on_hips）、morph slim/fat/muscular、1 张内嵌贴图、9 网格（含自带地面 Plane，Stage3D 已隐藏）。
