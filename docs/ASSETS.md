@@ -38,3 +38,21 @@
 ## 登记要求（新增资产时）
 
 每件新资产补一行：名称、文件路径、来源 URL、许可类型、商用/再分发是否允许、署名要求、登记人、日期。发型与皮肤精修新增资产（头发网格、皮肤贴图、眼球等）同样适用，见 `MODEL_REFINEMENT_PLAN.md`。
+
+## 面部精修层登记（2026-12-25，D-01）
+
+| 资产 | 文件/脚本 | 来源 | 许可 | 商用 | 再分发 |
+|---|---|---|---|---|---|
+| 发型（女长发/男短发） | `model_{female,male}_hair.glb` 内嵌，`assets/add_hair.py` | 本岗程序化自制（头皮壳+发片） | 自有产物 | ✅ | ✅ |
+| 眼球+虹膜 | `model_{female,male}_refined.glb` 内嵌，`assets/add_eyes_skin.py` | 本岗程序化自制 | 自有产物 | ✅ | ✅ |
+| 眉毛+唇色 | `model_{female,male}_face_v1.glb` 内嵌，`assets/add_face_detail.py` | 本岗程序化自制 | 自有产物 | ✅ | ✅ |
+| 皮肤材质 | 同上（次表面散射+粗糙度参数） | 本岗参数自制，无第三方贴图 | 自有产物 | ✅ | ✅ |
+
+注：精修层全部自制，未使用第三方贴图/发型资产，无新增许可负担；后续若引入贴图资产，逐件登记后才进正式包。
+| 皮肤贴图 v2（眉/睫/唇/腮红/肤色层次） | `assets/skin_{female,male}_v2.png`，`assets/paint_skin_v2.py` | 本岗 UV 程序化绘制自制 | 自有产物 | ✅ | ✅ |
+| 精修 v2 GLB 女模 | `assets/model_female_face_v2.glb`（3,127,684 字节，sha256 e838e53e7c16f95c7bebe36cb51424d6e06e473801cafd4c745aa739ac299475） | MPFB2 CC0 底子 + 本岗自制精修层 | CC0 + 自有产物 | ✅ | ✅ |
+| 精修 v2 GLB 男模 | `assets/model_male_face_v2.glb`（3,065,496 字节，sha256 0b8dc52a374b429ab00497e8256abb5b7c7f8d3a1cc212a8a96c0a8c999e25bc） | MPFB2 CC0 底子 + 本岗自制精修层 | CC0 + 自有产物 | ✅ | ✅ |
+| 精修 v3 GLB 女模 | `assets/model_female_face_v3.glb`（2,849,224 字节，sha256 892a001423d8fd0893249c338f4ffeedefcc59c848f4c1d3fe95f8718cd87407） | v2 + 眼高光/发丝纹理/贴图压缩自制 | CC0 + 自有产物 | ✅ | ✅ |
+| 精修 v3 GLB 男模 | `assets/model_male_face_v3.glb`（2,823,512 字节，sha256 07841bf2077a438b8b19a1e3ce562a241c03549d77e06119dc51470f4115caf3） | v2 + 眼高光/发丝纹理/贴图压缩自制 | CC0 + 自有产物 | ✅ | ✅ |
+| Pose 补齐 v3 GLB 女模 | `assets/model_female_face_v3.glb`（2,978,472 字节，sha256 374d5139c00358c6e010ce9e05f58822f17ea19df7f8adc234aee19ea7d47f6c） | 新增 hands_in_pockets/stepping/hands_on_hips 程序化关键帧自制 | 自有产物 | ✅ | ✅ |
+| Pose 补齐 v3 GLB 男模 | `assets/model_male_face_v3.glb`（2,952,760 字节，sha256 9877a612aec7670b512ee04b2327679161ce0d0d1a668144fffdfe122c502b33） | 新增 hands_in_pockets/stepping/hands_on_hips 程序化关键帧自制 | 自有产物 | ✅ | ✅ |
