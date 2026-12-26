@@ -27,6 +27,85 @@ export async function readFileAsDataUrl(file: File): Promise<{
   });
 }
 
+import { planUploadEncoding } from "./fittingMath";
+
+export interface PreparedUpload {
+  dataUrl: string;
+  base64: string;
+  mimeType: string;
+  /** True when the image was downscaled / re-encoded to fit the budget. */
+  optimized: boolean;
+}
+
+/**
+ * Bound an uploaded photo before it is stored, rendered, or sent for
+ * recognition: cap the long edge (planUploadEncoding) and re-encode heavy
+ * originals. Any failure falls back to the untouched original so upload
+ * never breaks because optimization did.
+ */
+export async function prepareUploadImage(
+  dataUrl: string,
+  mimeType: string
+): Promise<PreparedUpload> {
+  const fallback = (): PreparedUpload => {
+    const commaIdx = dataUrl.indexOf(",");
+    return {
+      dataUrl,
+      base64: commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl,
+      mimeType: mimeType || "image/jpeg",
+      optimized: false,
+    };
+  };
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const plan = planUploadEncoding({
+          width: img.naturalWidth || img.width,
+          height: img.naturalHeight || img.height,
+          mimeType,
+          dataUrlChars: dataUrl.length,
+        });
+        if (!plan.reencode) {
+          resolve(fallback());
+          return;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = plan.width;
+        canvas.height = plan.height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(fallback());
+          return;
+        }
+        // JPEG has no alpha: flatten onto white instead of black fringes.
+        if (plan.mimeType === "image/jpeg") {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, plan.width, plan.height);
+        }
+        ctx.drawImage(img, 0, 0, plan.width, plan.height);
+        const out = canvas.toDataURL(plan.mimeType, plan.quality);
+        // Keep whichever is actually smaller; re-encoding a noisy PNG can grow it.
+        if (!out || out.length >= dataUrl.length) {
+          resolve(fallback());
+          return;
+        }
+        const commaIdx = out.indexOf(",");
+        resolve({
+          dataUrl: out,
+          base64: commaIdx >= 0 ? out.slice(commaIdx + 1) : out,
+          mimeType: plan.mimeType,
+          optimized: true,
+        });
+      } catch {
+        resolve(fallback());
+      }
+    };
+    img.onerror = () => resolve(fallback());
+    img.src = dataUrl;
+  });
+}
+
 export async function removePlainBackground(
   dataUrl: string,
   tolerance = 42

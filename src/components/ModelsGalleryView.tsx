@@ -24,7 +24,7 @@ export const ModelsGalleryView: React.FC<ModelsGalleryViewProps> = ({
           棚拍模特库
         </h1>
         <p className="text-sm text-[#5C5A55] mt-2 leading-relaxed">
-          男女各内置三类典型身形（偏瘦、标准、壮硕），并支持在试衣间内切换 A/B 两位光影形象与自由微调身高、体重、肩宽和腰围。
+          男女各内置三类典型身形（偏瘦、强壮、偏胖），并支持在试衣间内切换 A/B 两位光影形象与自由微调身高、体重、肩宽和腰围。
         </p>
       </div>
 

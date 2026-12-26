@@ -1,11 +1,13 @@
 import React, { useRef, useState } from "react";
+import { motion } from "motion/react";
 import { Pause, Play, RotateCcw, Move } from "lucide-react";
 import {
   type BodyMetrics,
   type BodyTransform,
   CATEGORY_LABELS,
-  computeGarmentOverlayBox,
+  anchoredOverlay,
   computeTurntablePresentation,
+  stepAngleByKey,
   type GarmentItem,
   type ModelSpec,
   type PersonaSpec,
@@ -13,8 +15,13 @@ import {
   POSES,
 } from "../utils/fittingMath";
 import { GarmentSvgArt } from "./GarmentSvgArt";
+import { Stage3D } from "./Stage3D";
+
+export type StageMode = "simulation" | "3d";
 
 interface StudioStageProps {
+  stageMode: StageMode;
+  onChangeStageMode: (mode: StageMode) => void;
   model: ModelSpec;
   persona: PersonaSpec;
   metrics: BodyMetrics;
@@ -23,6 +30,7 @@ interface StudioStageProps {
   onSelectPose: (poseId: PoseId) => void;
   angleDeg: number;
   onChangeAngle: (deg: number) => void;
+  onAnimateAngle: (deg: number) => void;
   isAutoSpin: boolean;
   onToggleAutoSpin: () => void;
   garments: GarmentItem[];
@@ -41,6 +49,8 @@ const QUICK_ANGLES = [
 ];
 
 export const StudioStage: React.FC<StudioStageProps> = ({
+  stageMode,
+  onChangeStageMode,
   model,
   persona,
   metrics,
@@ -49,6 +59,7 @@ export const StudioStage: React.FC<StudioStageProps> = ({
   onSelectPose,
   angleDeg,
   onChangeAngle,
+  onAnimateAngle,
   isAutoSpin,
   onToggleAutoSpin,
   garments,
@@ -83,6 +94,17 @@ export const StudioStage: React.FC<StudioStageProps> = ({
     setIsDragging(false);
   };
 
+  // Keyboard 360° rotation (drag-only before): arrows step, Shift coarser,
+  // PageUp/Down jump 45°, Home/End front/back. Unhandled keys pass through.
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    const next = stepAngleByKey(angleDeg, e.key, e.shiftKey);
+    if (next === null) return;
+    e.preventDefault();
+    if (isAutoSpin) onToggleAutoSpin();
+    onChangeAngle(next);
+  };
+
   const sortedGarments = [...garments].sort((a, b) => {
     const order = { bottom: 1, top: 2, dress: 3, set: 4, outerwear: 5 };
     return order[a.category] - order[b.category];
@@ -98,6 +120,7 @@ export const StudioStage: React.FC<StudioStageProps> = ({
       aria-label="虚拟试衣舞台"
       data-testid="studio-stage"
       data-pose={poseId}
+      data-stage-mode={stageMode}
       data-angle={turntable.normalizedAngle}
       className="flex flex-col w-full"
     >
@@ -107,7 +130,11 @@ export const StudioStage: React.FC<StudioStageProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className={`studio-cyclorama relative w-full h-[54vh] min-h-[380px] max-h-[680px] lg:h-[calc(100vh-196px)] lg:min-h-[540px] rounded-2xl overflow-hidden border border-[#E3DFD7] select-none touch-pan-y ${
+        onKeyDown={handleKeyDown}
+        tabIndex={0}
+        role="group"
+        aria-label={`试衣舞台，当前${turntable.viewLabel} ${turntable.normalizedAngle} 度。拖动或用左右方向键旋转模特，Shift 加方向键步进更大，Home 回正面，End 到背面`}
+        className={`studio-cyclorama relative w-full h-[54vh] min-h-[380px] max-h-[680px] lg:h-[calc(100vh-196px)] lg:min-h-[540px] rounded-2xl overflow-hidden border border-[#E3DFD7] select-none touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-[#18181B] focus-visible:ring-offset-2 ${
           isDragging ? "cursor-grabbing" : "cursor-grab"
         }`}
       >
@@ -147,7 +174,7 @@ export const StudioStage: React.FC<StudioStageProps> = ({
             <button
               type="button"
               onClick={onToggleAutoSpin}
-              aria-label={isAutoSpin ? "暂停自动旋转" : "开启360度自动旋转"}
+              aria-label={isAutoSpin ? "暂停视角模拟" : "开启视角模拟自动旋转"}
               aria-pressed={isAutoSpin}
               className={`min-h-[36px] min-w-[36px] px-2.5 inline-flex items-center justify-center gap-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isAutoSpin
@@ -161,7 +188,7 @@ export const StudioStage: React.FC<StudioStageProps> = ({
                 <Play className="w-3.5 h-3.5" aria-hidden="true" />
               )}
               <span className="hidden sm:inline">
-                {isAutoSpin ? "暂停" : "360°"}
+                {isAutoSpin ? "暂停" : "视角模拟"}
               </span>
             </button>
             <button
@@ -228,7 +255,9 @@ export const StudioStage: React.FC<StudioStageProps> = ({
           }}
         />
 
-        {/* Perspective Wrapper for Model + Garments */}
+        {/* Perspective Wrapper for Model + Garments (2.5D only; the 3D
+            stage replaces the photo so the GLB is not double-exposed) */}
+        {stageMode === "simulation" && (
         <div
           className="absolute inset-0 flex items-end justify-center pt-11 pb-8"
           style={{ perspective: "1400px" }}
@@ -293,7 +322,7 @@ export const StudioStage: React.FC<StudioStageProps> = ({
 
             {/* Worn Garment Overlay Layers */}
             {sortedGarments.map((garment) => {
-              const box = computeGarmentOverlayBox(garment, model);
+              const box = anchoredOverlay(garment, model);
               const isSelected = selectedGarmentId === garment.id;
               return (
                 <button
@@ -340,25 +369,78 @@ export const StudioStage: React.FC<StudioStageProps> = ({
             })}
           </div>
         </div>
+        )}
 
         {/* Quiet bottom drag hint */}
         <div className="pointer-events-none absolute bottom-2.5 left-4 right-4 z-20 flex items-center justify-between text-[11px] text-[#6B675E]">
           <span className="inline-flex items-center gap-1">
             <Move className="w-3 h-3" aria-hidden="true" />
-            <span>左右拖动 360° 旋转</span>
+            <span>{stageMode === "3d" ? "左右拖动 · 3D 真模" : "左右拖动 · 视角模拟"}</span>
           </span>
           <span className="tabular-nums truncate max-w-[58%] text-right">
-            {turntable.isBackFacing
-              ? "360° 视角模拟 · 正面实拍底图"
+            {stageMode === "3d"
+              ? "GLB 真模渲染"
+              : turntable.isBackFacing
+                ? "视角模拟 · 正面实拍底图"
               : garments.length > 0
                 ? garments.map((g) => CATEGORY_LABELS[g.category]).join(" + ")
                 : "基础打底 · 等待试穿"}
           </span>
         </div>
+
+        {/* Ronald 3D stage: real GLB rendering when the asset is
+            delivered, honest waiting state until then. */}
+        {stageMode === "3d" && (
+          <Stage3D
+            gender={model.gender}
+            bodyTypeLabel={model.bodyTypeLabel}
+            metrics={metrics}
+            poseId={poseId}
+            poseLabel={pose.label}
+            garmentCount={garments.length}
+            angleDeg={angleDeg}
+          />
+        )}
       </div>
 
       {/* Angle Quick Buttons + Pose Switcher */}
       <div className="mt-3 flex flex-col gap-2.5">
+        {/* Stage mode switch: 2.5D simulation vs ronald 3D stage entry */}
+        <div
+          role="group"
+          aria-label="舞台模式切换"
+          className="grid grid-cols-2 gap-1 p-1 bg-[#EAE6DE] rounded-lg"
+        >
+          {(
+            [
+              { id: "simulation", label: "视角模拟" },
+              { id: "3d", label: "3D 舞台" },
+            ] as const
+          ).map((item) => {
+            const active = stageMode === item.id;
+            return (
+              <motion.button
+                key={item.id}
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={() => onChangeStageMode(item.id)}
+                aria-pressed={active}
+                className={`relative min-h-[40px] px-3 text-xs font-medium rounded-md cursor-pointer ${
+                  active ? "text-[#18181B]" : "text-[#5C5A55]"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="stage-mode-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    className="absolute inset-0 bg-white rounded-md shadow-xs"
+                  />
+                )}
+                <span className="relative">{item.label}</span>
+              </motion.button>
+            );
+          })}
+        </div>
         {/* Quick Angle Row */}
         <div className="flex items-center justify-between gap-2">
           <div
@@ -376,7 +458,7 @@ export const StudioStage: React.FC<StudioStageProps> = ({
                   type="button"
                   onClick={() => {
                     if (isAutoSpin) onToggleAutoSpin();
-                    onChangeAngle(item.deg);
+                    onAnimateAngle(item.deg);
                   }}
                   aria-pressed={active}
                   className={`min-h-[32px] px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${

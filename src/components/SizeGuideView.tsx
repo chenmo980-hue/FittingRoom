@@ -3,6 +3,9 @@ import {
   type BodyMetrics,
   type BodyTransform,
   type Gender,
+  type SizeGuideRange,
+  type SizeMetricKey,
+  evaluateSizeGuide,
   recommendGarmentSize,
 } from "../utils/fittingMath";
 
@@ -13,22 +16,13 @@ interface SizeGuideViewProps {
   onGoToFitting: () => void;
 }
 
-const FEMALE_SIZE_TABLE = [
-  { size: "XS", height: "152–158", weight: "40–45", shoulder: "36–37", waist: "58–62" },
-  { size: "S", height: "156–164", weight: "46–51", shoulder: "37–39", waist: "62–66" },
-  { size: "M", height: "162–170", weight: "52–58", shoulder: "39–41", waist: "66–70" },
-  { size: "L", height: "166–174", weight: "59–65", shoulder: "41–42.5", waist: "70–75" },
-  { size: "XL", height: "168–178", weight: "66–73", shoulder: "42.5–44", waist: "75–81" },
-  { size: "XXL", height: "170–180", weight: "74–83", shoulder: "44–46", waist: "81–88" },
-];
+const formatRange = (r: SizeGuideRange) => `${r.min}–${r.max}`;
 
-const MALE_SIZE_TABLE = [
-  { size: "S", height: "164–171", weight: "52–61", shoulder: "42–44", waist: "69–74" },
-  { size: "M", height: "170–176", weight: "62–70", shoulder: "44–46", waist: "74–79" },
-  { size: "L", height: "175–181", weight: "71–78", shoulder: "46–48", waist: "79–84" },
-  { size: "XL", height: "179–186", weight: "79–87", shoulder: "48–50.5", waist: "84–90" },
-  { size: "XXL", height: "182–190", weight: "88–97", shoulder: "50.5–53", waist: "90–96" },
-  { size: "3XL", height: "185–195", weight: "98–110", shoulder: "53–56", waist: "96–104" },
+const METRIC_COLUMNS: { key: SizeMetricKey; label: string }[] = [
+  { key: "height", label: "建议身高 (cm)" },
+  { key: "weight", label: "建议体重 (kg)" },
+  { key: "shoulder", label: "肩宽 (cm)" },
+  { key: "waist", label: "腰围 (cm)" },
 ];
 
 export const SizeGuideView: React.FC<SizeGuideViewProps> = ({
@@ -37,7 +31,7 @@ export const SizeGuideView: React.FC<SizeGuideViewProps> = ({
   bodyTransform,
   onGoToFitting,
 }) => {
-  const table = gender === "female" ? FEMALE_SIZE_TABLE : MALE_SIZE_TABLE;
+  const evaluation = evaluateSizeGuide(gender, metrics);
   const slimRec = recommendGarmentSize(metrics, gender, "slim");
   const regRec = recommendGarmentSize(metrics, gender, "regular");
   const overRec = recommendGarmentSize(metrics, gender, "oversized");
@@ -105,14 +99,15 @@ export const SizeGuideView: React.FC<SizeGuideViewProps> = ({
             <thead>
               <tr className="border-b border-[#E3DFD7] text-xs text-[#6B675E]">
                 <th className="py-3.5 px-5 font-medium">尺码</th>
-                <th className="py-3.5 px-5 font-medium">建议身高 (cm)</th>
-                <th className="py-3.5 px-5 font-medium">建议体重 (kg)</th>
-                <th className="py-3.5 px-5 font-medium">肩宽 (cm)</th>
-                <th className="py-3.5 px-5 font-medium">腰围 (cm)</th>
+                {METRIC_COLUMNS.map(({ key, label }) => (
+                  <th key={key} className="py-3.5 px-5 font-medium">
+                    {label}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EFECE6] tabular-nums">
-              {table.map((row) => {
+              {evaluation.rows.map(({ row, fits, inCount }) => {
                 const isRec = row.size === regRec;
                 return (
                   <tr
@@ -126,17 +121,43 @@ export const SizeGuideView: React.FC<SizeGuideViewProps> = ({
                           当前推荐
                         </span>
                       )}
+                      {inCount > 0 && (
+                        <span className="ml-2 text-xs font-normal text-[#6B675E]">
+                          {inCount}/4 项落入
+                        </span>
+                      )}
                     </td>
-                    <td className="py-3.5 px-5 text-[#3F3E3A]">{row.height}</td>
-                    <td className="py-3.5 px-5 text-[#3F3E3A]">{row.weight}</td>
-                    <td className="py-3.5 px-5 text-[#3F3E3A]">{row.shoulder}</td>
-                    <td className="py-3.5 px-5 text-[#3F3E3A]">{row.waist}</td>
+                    {METRIC_COLUMNS.map(({ key, label }) => (
+                      <td
+                        key={key}
+                        aria-label={
+                          fits[key] === "in"
+                            ? `${label} ${formatRange(row[key])}，当前参数落入此区间`
+                            : undefined
+                        }
+                        className={
+                          fits[key] === "in"
+                            ? "py-3.5 px-5 font-semibold text-[#8A6E52]"
+                            : "py-3.5 px-5 text-[#3F3E3A]"
+                        }
+                      >
+                        {formatRange(row[key])}
+                        {fits[key] === "in" && <span aria-hidden="true"> ●</span>}
+                      </td>
+                    ))}
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+        <p className="text-xs text-[#5C5A55]" aria-live="polite">
+          {evaluation.outOfTable
+            ? `当前参数整体${evaluation.outOfTable === "above" ? "超出" : "低于"}对照表范围，最接近 ${evaluation.bestSize}，建议结合上方推荐尺码选购。`
+            : evaluation.isBetweenSizes
+              ? `当前参数分布在 ${evaluation.splitSizes.join(" / ")} 之间（● 为落入区间），卡码时修身版型选大一码、宽松版型选小一码。`
+              : `四项参数均落入 ${evaluation.bestSize} 区间。`}
+        </p>
       </section>
     </main>
   );
