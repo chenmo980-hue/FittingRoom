@@ -91,6 +91,56 @@ export function expandAnchor(anchor: GarmentAnchor, margin = 0.05): GarmentAncho
   };
 }
 
+/**
+ * Semantic validation of recognition-provided landmarks (ported 2026-12-25
+ * from paul's landmarksFromRecognition guards). Anchor-derived landmarks are
+ * only an estimate; real recognition points are better when they are sane,
+ * but a swapped/degenerate/mislabeled set must be rejected as a whole so
+ * the caller falls back to deriveLandmarks instead of flipping the garment.
+ * Percent coordinates; returns the cleaned set or null.
+ */
+export function validateRecognitionLandmarks(
+  category: GarmentAnalysis["category"],
+  raw: FittingLandmark[] | null | undefined
+): FittingLandmark[] | null {
+  if (!raw?.length) return null;
+  const byName = new Map<string, FittingLandmark>();
+  for (const lm of raw) {
+    if (!lm || typeof lm.name !== "string") return null;
+    if (!Number.isFinite(lm.x) || !Number.isFinite(lm.y)) return null;
+    if (!byName.has(lm.name)) {
+      byName.set(lm.name, {
+        name: lm.name,
+        x: Math.min(100, Math.max(0, lm.x)),
+        y: Math.min(100, Math.max(0, lm.y)),
+      });
+    }
+  }
+  const isBottom = category === "bottom";
+  const shoulderLeft = byName.get(isBottom ? "leftWaist" : "leftShoulder");
+  const shoulderRight = byName.get(isBottom ? "rightWaist" : "rightShoulder");
+  const waistLeft = byName.get("leftWaist");
+  const waistRight = byName.get("rightWaist");
+  const leftHem = byName.get("leftHem");
+  const rightHem = byName.get("rightHem");
+  const hemY =
+    byName.get("hemCenter")?.y ??
+    (leftHem && rightHem ? (leftHem.y + rightHem.y) / 2 : undefined);
+  if (!shoulderLeft || !shoulderRight || !waistLeft || !waistRight || hemY === undefined) {
+    return null;
+  }
+  // Swapped/degenerate left-right pairs are a recognition error.
+  if (shoulderRight.x - shoulderLeft.x <= 1) return null;
+  if (waistRight.x - waistLeft.x <= 1) return null;
+  // Vertical order shoulder -> waist -> hem (bottoms: waistband doubles as
+  // the shoulder pair). 2% tolerance absorbs tilted flat-lay jitter.
+  const shoulderY = (shoulderLeft.y + shoulderRight.y) / 2;
+  const waistY = (waistLeft.y + waistRight.y) / 2;
+  if (waistY < shoulderY - 2) return null;
+  if (hemY <= Math.max(shoulderY, waistY) + 1) return null;
+  return [...byName.values()];
+}
+
 export function toFittingInput(
   analysis: GarmentAnalysis,
   images: { rgbaImage?: string | null; alphaMask?: string | null } = {}
@@ -104,7 +154,11 @@ export function toFittingInput(
     anchor,
     cropBox: expandAnchor(anchor, 0.05),
     dominantColor: analysis.hexColor,
-    landmarks: deriveLandmarks(analysis.category, anchor),
+    // Degraded recognition points are not trusted over the anchor estimate.
+    landmarks:
+      (!analysis.degraded &&
+        validateRecognitionLandmarks(analysis.category, analysis.landmarks)) ||
+      deriveLandmarks(analysis.category, anchor),
     degraded: Boolean(analysis.degraded),
   };
 }

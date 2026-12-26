@@ -53,3 +53,66 @@ test("non-garment analysis produces no fitting input; degraded is flagged", () =
   assert.ok(degraded);
   assert.equal(degraded.degraded, true);
 });
+
+test("valid recognition landmarks win over anchor-derived estimates", () => {
+  const analysis = normalizeGarmentAnalysis({
+    isGarment: true,
+    category: "top",
+    anchor: { x: 20, y: 10, width: 60, height: 70 },
+    landmarks: [
+      { name: "leftShoulder", x: 32, y: 14 },
+      { name: "rightShoulder", x: 68, y: 15 },
+      { name: "leftWaist", x: 36, y: 70 },
+      { name: "rightWaist", x: 64, y: 70 },
+      { name: "hemCenter", x: 50, y: 78 },
+      { name: "bogus", x: "nope", y: 1 },
+    ],
+  });
+  const input = toFittingInput(analysis);
+  assert.ok(input);
+  assert.equal(input.landmarks.find((l) => l.name === "leftShoulder")?.x, 32);
+  assert.ok(!input.landmarks.some((l) => l.name === "bogus"));
+});
+
+test("swapped, NaN or vertically inverted landmarks fall back to derived", () => {
+  const base = {
+    isGarment: true,
+    category: "top",
+    anchor: { x: 20, y: 10, width: 60, height: 70 },
+  };
+  const good = [
+    { name: "leftShoulder", x: 32, y: 14 },
+    { name: "rightShoulder", x: 68, y: 14 },
+    { name: "leftWaist", x: 36, y: 70 },
+    { name: "rightWaist", x: 64, y: 70 },
+    { name: "hemCenter", x: 50, y: 78 },
+  ];
+  const derivedX = deriveLandmarks("top", base.anchor)[0].x;
+  const swapped = good.map((l) =>
+    l.name === "leftShoulder" ? { ...l, x: 68 } : l.name === "rightShoulder" ? { ...l, x: 32 } : l
+  );
+  const nan = good.map((l) => (l.name === "leftWaist" ? { ...l, x: NaN } : l));
+  const inverted = good.map((l) => (l.name === "hemCenter" ? { ...l, y: 20 } : l));
+  for (const landmarks of [swapped, nan, inverted]) {
+    const input = toFittingInput(normalizeGarmentAnalysis({ ...base, landmarks }));
+    assert.ok(input);
+    assert.equal(input.landmarks[0].x, derivedX);
+  }
+});
+
+test("bottom landmarks validate on the waistband pair", () => {
+  const analysis = normalizeGarmentAnalysis({
+    isGarment: true,
+    category: "bottom",
+    anchor: { x: 25, y: 15, width: 50, height: 75 },
+    landmarks: [
+      { name: "leftWaist", x: 30, y: 18 },
+      { name: "rightWaist", x: 70, y: 18 },
+      { name: "leftHem", x: 32, y: 88 },
+      { name: "rightHem", x: 68, y: 88 },
+    ],
+  });
+  const input = toFittingInput(analysis);
+  assert.ok(input);
+  assert.equal(input.landmarks.find((l) => l.name === "leftWaist")?.x, 30);
+});

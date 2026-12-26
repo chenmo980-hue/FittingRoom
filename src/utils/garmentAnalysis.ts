@@ -25,6 +25,14 @@ export type FitTypeValue = "slim" | "regular" | "oversized";
 export type SeasonValue = "spring" | "summer" | "autumn" | "winter" | "all";
 export type SizeValue = "XS" | "S" | "M" | "L" | "XL" | "XXL" | "3XL";
 
+export interface GarmentLandmark {
+  name: string;
+  /** Percent of image width (0-100). */
+  x: number;
+  /** Percent of image height (0-100). */
+  y: number;
+}
+
 export interface GarmentAnalysis {
   isGarment: boolean;
   rejectReason?: string;
@@ -39,6 +47,9 @@ export interface GarmentAnalysis {
   recommendedSize: SizeValue;
   stylingTip: string;
   anchor: GarmentAnchor;
+  /** Recognition landmarks if the model returned them; semantic validation
+   * (required pairs, left/right and vertical order) happens in fittingInput. */
+  landmarks?: GarmentLandmark[];
   degraded?: boolean;
   degradedReason?: string;
 }
@@ -133,7 +144,23 @@ export function normalizeGarmentAnalysis(raw: unknown): GarmentAnalysis {
     recommendedSize: pickEnum(obj.recommendedSize, SIZES, "M"),
     stylingTip: pickString(obj.stylingTip, ""),
     anchor: normalizeAnchor(obj.anchor),
+    landmarks: normalizeLandmarks(obj.landmarks),
   };
+}
+
+/** Keep only well-formed landmark entries, clamped to the image. */
+export function normalizeLandmarks(raw: unknown): GarmentLandmark[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: GarmentLandmark[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const { name, x, y } = entry as Record<string, unknown>;
+    const fx = finiteNumber(x);
+    const fy = finiteNumber(y);
+    if (typeof name !== "string" || !name.trim() || fx === null || fy === null) continue;
+    out.push({ name: name.trim(), x: clamp(fx, 0, 100), y: clamp(fy, 0, 100) });
+  }
+  return out.length ? out : undefined;
 }
 
 /**
